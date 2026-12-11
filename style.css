@@ -23,8 +23,9 @@ header {
   padding: calc(env(safe-area-inset-top) + 10px) 16px 10px;
   background: var(--bg); border-bottom: 1px solid var(--line);
 }
-.bar { display: flex; align-items: center; gap: 12px; }
-h1 { font-size: 28px; margin: 0; flex: 1; }
+.bar { display: flex; align-items: center; gap: 10px; }
+.bar .text-btn, .import-btn { white-space: nowrap; }
+h1 { font-size: 28px; margin: 0; flex: 1; white-space: nowrap; }
 .text-btn { color: var(--accent); font-size: 15px; padding: 6px 4px; }
 .import-btn {
   background: var(--accent); color: #fff; font-size: 15px; font-weight: 600;
@@ -74,3 +75,25 @@ body.managing #list .del { display: block; }
 .controls button.big { width: 56px; height: 56px; }
 .controls svg { width: 100%; height: 100%; fill: var(--text); }
 .controls button:active { opacity: .5; }
+
+.sheet {
+  position: fixed; inset: 0; z-index: 10; background: rgba(0, 0, 0, .5);
+  display: flex; align-items: flex-end; justify-content: center;
+}
+.sheet-box {
+  width: 100%; max-width: 520px; background: var(--card);
+  border-radius: 18px 18px 0 0; padding: 20px 20px calc(env(safe-area-inset-bottom) + 20px);
+}
+.sheet-box h2 { margin: 0 0 12px; font-size: 20px; }
+.sheet-box p { margin: 6px 0; font-size: 15px; }
+.sheet-box p.sub { font-size: 13px; color: var(--sub); }
+.sheet-box b { -webkit-user-select: text; user-select: text; word-break: break-all; }
+#wifiCode {
+  width: 100%; margin-top: 10px; padding: 10px; font: inherit; font-size: 26px; letter-spacing: 8px;
+  text-align: center; color: var(--text); background: var(--bg); border: 1px solid var(--line);
+  border-radius: 12px; -webkit-user-select: text; user-select: text;
+}
+#wifiStatus { min-height: 38px; color: var(--text); }
+.sheet-btns { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; }
+.sheet-btns .import-btn { border: 0; padding: 9px 28px; font-size: 16px; }
+.sheet-btns .import-btn:disabled { opacity: .4; }

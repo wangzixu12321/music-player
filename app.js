@@ -98,37 +98,46 @@ function probeDuration(blob) {
   });
 }
 
+const hasTrack = (name, size) => state.tracks.some(t => t.name === name && t.size === size);
+
+// Stores one file in the library. Returns false if it is already there; throws if it cannot be saved.
+async function importOne(f) {
+  if (hasTrack(f.name, f.size)) return false;
+  // Copy the bytes now so a network-drive file is fully read before we store it.
+  const buf = await f.arrayBuffer();
+  const tag = ID3.parse(buf.slice(0, Math.min(buf.byteLength, ID3.tagSize(buf.slice(0, 10)) || 0)));
+  const blob = new Blob([buf], { type: f.type || 'audio/mpeg' });
+  const meta = {
+    name: f.name,
+    size: f.size,
+    title: tag.title || f.name.replace(/\.[^.]+$/, ''),
+    artist: tag.artist || '',
+    album: tag.album || '',
+    duration: await probeDuration(blob),
+    hasCover: !!tag.cover,
+    added: Date.now(),
+  };
+  await dbAddTrack(meta, blob, tag.cover);
+  state.tracks.push(meta);
+  return true;
+}
+
+function requestPersist() {
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+}
+
 async function importFiles(files) {
   files = [...files];
   if (!files.length) return;
-  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
-  const known = new Set(state.tracks.map(t => t.name + '|' + t.size));
+  requestPersist();
   let added = 0, dup = 0;
   const failed = [];
 
   for (let i = 0; i < files.length; i++) {
     const f = files[i];
     setStatus(`正在导入 ${i + 1}/${files.length}：${f.name}`);
-    if (known.has(f.name + '|' + f.size)) { dup++; continue; }
     try {
-      // Copy the bytes now so a network-drive file is fully read before we store it.
-      const buf = await f.arrayBuffer();
-      const tag = ID3.parse(buf.slice(0, Math.min(buf.byteLength, ID3.tagSize(buf.slice(0, 10)) || 0)));
-      const blob = new Blob([buf], { type: f.type || 'audio/mpeg' });
-      const meta = {
-        name: f.name,
-        size: f.size,
-        title: tag.title || f.name.replace(/\.[^.]+$/, ''),
-        artist: tag.artist || '',
-        album: tag.album || '',
-        duration: await probeDuration(blob),
-        hasCover: !!tag.cover,
-        added: Date.now(),
-      };
-      await dbAddTrack(meta, blob, tag.cover);
-      state.tracks.push(meta);
-      known.add(f.name + '|' + f.size);
-      added++;
+      if (await importOne(f)) added++; else dup++;
     } catch (e) {
       failed.push(f.name);
       if (e && e.name === 'QuotaExceededError') { failed.push('（存储空间已满，已停止导入）'); break; }
@@ -379,5 +388,5 @@ async function init() {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 
-window.App = { state, importFiles, load, step };
+window.App = { state, importFiles, importOne, hasTrack, requestPersist, sortTracks, renderList, load, step };
 init();

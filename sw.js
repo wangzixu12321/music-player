@@ -1,7 +1,7 @@
 // Caches the app shell so the player opens offline (e.g. in the car with no signal).
 // Network first, so a new version is picked up whenever the phone is online.
-const CACHE = 'player-shell-v1';
-const SHELL = ['./', 'index.html', 'style.css', 'id3.js', 'app.js', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
+const CACHE = 'player-shell-v2';
+const SHELL = ['./', 'index.html', 'style.css', 'id3.js', 'app.js', 'wifi.js', 'peerjs.min.js', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

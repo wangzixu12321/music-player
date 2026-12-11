@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wi‑Fi 传歌 · 发送端</title>
+<link rel="icon" href="icon-180.png">
+<style>
+  :root { --bg: #f5f5f7; --card: #fff; --text: #1c1c1e; --sub: #6e6e73; --line: #e2e2e7; --accent: #e8334a; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #111114; --card: #1c1c1f; --text: #f2f2f4; --sub: #9a9aa2; --line: #2c2c31; --accent: #ff4d63; }
+  }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.5 -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; }
+  main { max-width: 640px; margin: 0 auto; padding: 32px 20px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  .sub { color: var(--sub); font-size: 14px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; margin-top: 16px; }
+  .card h2 { font-size: 16px; margin: 0 0 10px; }
+  .pick { display: inline-block; background: var(--accent); color: #fff; font-weight: 600;
+    padding: 8px 16px; border-radius: 18px; cursor: pointer; margin-right: 8px; }
+  .pick.alt { background: none; color: var(--accent); border: 1px solid var(--accent); }
+  #code { font-size: 48px; font-weight: 700; letter-spacing: 10px; font-variant-numeric: tabular-nums; }
+  progress { width: 100%; height: 10px; accent-color: var(--accent); }
+  #log { max-height: 220px; overflow-y: auto; font-size: 13px; color: var(--sub); margin-top: 8px; white-space: pre-wrap; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Wi‑Fi 传歌</h1>
+  <div class="sub">把这台电脑上的歌曲传到手机播放器里。手机和电脑要连同一个 Wi‑Fi，歌曲直接在两台设备之间传输。</div>
+
+  <div class="card">
+    <h2>1. 选择要传的歌曲</h2>
+    <label class="pick" for="dirInput">选择文件夹</label>
+    <label class="pick alt" for="fileInput">选择文件</label>
+    <input id="dirInput" type="file" webkitdirectory hidden>
+    <input id="fileInput" type="file" multiple accept="audio/*,.mp3,.m4a,.aac,.flac,.wav,.ogg" hidden>
+    <div id="picked" class="sub" style="margin-top:10px">还没有选择。</div>
+  </div>
+
+  <div class="card" id="codeCard" hidden>
+    <h2>2. 在手机播放器里点"Wi‑Fi 传歌"，输入这个连接码</h2>
+    <div id="code">······</div>
+    <div class="sub">传输过程中请不要关闭这个页面。</div>
+  </div>
+
+  <div class="card" id="progCard" hidden>
+    <h2>3. 传输进度</h2>
+    <div id="status">等待手机连接…</div>
+    <progress id="prog" value="0" max="1"></progress>
+    <div id="log"></div>
+  </div>
+</main>
+
+<script src="peerjs.min.js"></script>
+<script>
+'use strict';
+// Computer side of Wi-Fi transfer. Protocol and constants must match wifi.js.
+const PREFIX = 'wzxmp-';
+const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+const CHUNK = 32 * 1024;
+const AUDIO = /\.(mp3|m4a|aac|flac|wav|ogg)$/i;
+
+const $ = id => document.getElementById(id);
+let files = [], peer = null, sending = false;
+
+const status = t => { $('status').textContent = t; };
+const log = t => { const el = $('log'); el.textContent += t + '\n'; el.scrollTop = el.scrollHeight; };
+const fmtSize = n => n > 1e9 ? (n / 1e9).toFixed(2) + ' GB' : Math.round(n / 1e6) + ' MB';
+
+function pick(list) {
+  files = [...list].filter(f => AUDIO.test(f.name) || f.type.startsWith('audio/'))
+    .sort((a, b) => a.name.localeCompare(b.name, 'zh-CN', { numeric: true }));
+  if (!files.length) { $('picked').textContent = '没有找到音频文件。'; return; }
+  $('picked').textContent = `已选 ${files.length} 首，共 ${fmtSize(files.reduce((a, f) => a + f.size, 0))}。`;
+  $('codeCard').hidden = false;
+  $('progCard').hidden = false;
+  if (!peer) listen();
+}
+$('dirInput').addEventListener('change', e => pick(e.target.files));
+$('fileInput').addEventListener('change', e => pick(e.target.files));
+
+function listen() {
+  const code = String(Math.floor(Math.random() * 1e6)).padStart(6, '0');
+  peer = new Peer(PREFIX + code, { config: ICE });
+  peer.on('open', () => { $('code').textContent = code; status('等待手机连接…'); });
+  peer.on('error', e => {
+    if (e.type === 'unavailable-id') { peer.destroy(); peer = null; listen(); return; }
+    status(`连接服务出错：${e.type || e.message}。请检查网络后刷新页面。`);
+  });
+  peer.on('disconnected', () => { if (peer && !peer.destroyed) peer.reconnect(); });
+  peer.on('connection', conn => {
+    if (sending) { conn.close(); return; }
+    conn.on('open', () => send(conn).catch(e => { sending = false; status(`传输中断：${e.message}。在手机上重新输入连接码即可续传。`); }));
+  });
+}
+
+async function send(conn) {
+  sending = true;
+  const dc = conn.dataChannel;
+  dc.bufferedAmountLowThreshold = 1 << 20;
+  let closed = false, waiter = null;
+  const inbox = [];
+  conn.on('data', d => {
+    if (typeof d !== 'string') return;
+    const m = JSON.parse(d);
+    if (waiter) { const w = waiter; waiter = null; w.resolve(m); } else inbox.push(m);
+  });
+  conn.on('close', () => { closed = true; if (waiter) waiter.reject(new Error('手机断开了连接')); });
+  const nextMsg = () => inbox.length ? Promise.resolve(inbox.shift())
+    : closed ? Promise.reject(new Error('手机断开了连接'))
+    : new Promise((resolve, reject) => { waiter = { resolve, reject }; });
+  const drained = () => dc.bufferedAmount <= (4 << 20) ? Promise.resolve()
+    : new Promise(r => dc.addEventListener('bufferedamountlow', r, { once: true }));
+
+  const list = files.slice();
+  const total = list.reduce((a, f) => a + f.size, 0) || 1;
+  let done = 0, added = 0, dup = 0, failed = 0;
+  $('prog').max = total;
+  log('手机已连接，开始传输。');
+
+  for (let i = 0; i < list.length; i++) {
+    const f = list[i];
+    status(`正在发送 ${i + 1}/${list.length}：${f.name}`);
+    conn.send(JSON.stringify({ type: 'file', name: f.name, size: f.size, mime: f.type || 'audio/mpeg' }));
+    if ((await nextMsg()).type === 'skip') { dup++; done += f.size; $('prog').value = done; continue; }
+    for (let off = 0; off < f.size; off += CHUNK) {
+      if (closed) throw new Error('手机断开了连接');
+      const buf = await f.slice(off, off + CHUNK).arrayBuffer();
+      await drained();
+      conn.send(buf);
+      $('prog').value = done + off + buf.byteLength;
+    }
+    conn.send(JSON.stringify({ type: 'end' }));
+    const res = await nextMsg();
+    done += f.size;
+    if (res.type === 'saved') added++;
+    else { failed++; log(`失败：${f.name}（${res.message || '未知原因'}）`); }
+  }
+  conn.send(JSON.stringify({ type: 'done' }));
+  $('prog').value = total;
+  status(`传输完成：新增 ${added} 首` + (dup ? `，手机上已有 ${dup} 首` : '') + (failed ? `，失败 ${failed} 首` : ''));
+  log('完成。可以关闭这个页面了。');
+  sending = false;
+}
+
+window.Sender = { pick };
+</script>
+</body>
+</html>

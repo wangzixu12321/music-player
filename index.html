@@ -19,6 +19,7 @@
   <div class="bar">
     <h1>曲库</h1>
     <button id="manageBtn" class="text-btn" type="button">管理</button>
+    <button id="wifiBtn" class="text-btn" type="button">Wi‑Fi 传歌</button>
     <label class="import-btn" for="fileInput">导入歌曲</label>
     <input id="fileInput" type="file" multiple accept="audio/*,.mp3,.m4a,.aac,.flac,.wav,.ogg" hidden>
   </div>
@@ -57,8 +58,25 @@
   </div>
 </section>
 
+<div id="wifiPanel" class="sheet" hidden>
+  <div class="sheet-box">
+    <h2>Wi‑Fi 传歌</h2>
+    <p>1. 手机和电脑连同一个 Wi‑Fi。</p>
+    <p>2. 在电脑浏览器打开：<br><b id="wifiUrl"></b></p>
+    <p>3. 在电脑上选好歌曲，把显示的 6 位连接码填到下面。</p>
+    <input id="wifiCode" type="text" inputmode="numeric" maxlength="6" placeholder="6 位连接码" autocomplete="off">
+    <div id="wifiStatus" class="status"></div>
+    <p class="sub">传输过程中请保持本页面在前台、屏幕亮着。</p>
+    <div class="sheet-btns">
+      <button id="wifiClose" class="text-btn" type="button">关闭</button>
+      <button id="wifiGo" class="import-btn" type="button">连接</button>
+    </div>
+  </div>
+</div>
+
 <audio id="audio" preload="auto" playsinline></audio>
 <script src="id3.js"></script>
 <script src="app.js"></script>
+<script src="wifi.js"></script>
 </body>
 </html>
