@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>播放器</title>
+<meta name="theme-color" content="#111114">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="播放器">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="bar">
+    <h1>曲库</h1>
+    <button id="manageBtn" class="text-btn" type="button">管理</button>
+    <label class="import-btn" for="fileInput">导入歌曲</label>
+    <input id="fileInput" type="file" multiple accept="audio/*,.mp3,.m4a,.aac,.flac,.wav,.ogg" hidden>
+  </div>
+  <input id="search" type="search" placeholder="搜索歌名或歌手" autocomplete="off">
+  <div id="status" class="status" hidden></div>
+  <div id="installTip" class="tip" hidden>请在 Safari 里点"分享"→"添加到主屏幕"，从主屏幕图标打开再导入歌曲，否则系统可能清掉已导入的歌。</div>
+</header>
+
+<main>
+  <div id="empty" class="empty" hidden>
+    <p>还没有歌曲</p>
+    <p class="sub">点右上角"导入歌曲"，从"文件"里选择 MP3。</p>
+  </div>
+  <ul id="list"></ul>
+  <div id="footer" class="footer"></div>
+</main>
+
+<section id="player" class="player" hidden>
+  <div class="now">
+    <img id="cover" class="cover" alt="">
+    <div class="meta">
+      <div id="title" class="title"></div>
+      <div id="artist" class="artist"></div>
+    </div>
+    <button id="modeBtn" class="text-btn mode" type="button">循环</button>
+  </div>
+  <div class="seek">
+    <span id="cur">0:00</span>
+    <input id="seek" type="range" min="0" max="1" step="1" value="0" aria-label="进度">
+    <span id="dur">0:00</span>
+  </div>
+  <div class="controls">
+    <button id="prevBtn" type="button" aria-label="上一首"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+    <button id="playBtn" class="big" type="button" aria-label="播放"><svg viewBox="0 0 24 24"><path id="playIcon" d="M7 4v16l14-8z"/></svg></button>
+    <button id="nextBtn" type="button" aria-label="下一首"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+  </div>
+</section>
+
+<audio id="audio" preload="auto" playsinline></audio>
+<script src="id3.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
