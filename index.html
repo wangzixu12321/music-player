@@ -66,6 +66,7 @@
     <p>3. 在电脑上选好歌曲，把显示的 6 位连接码填到下面。</p>
     <input id="wifiCode" type="text" inputmode="numeric" maxlength="6" placeholder="6 位连接码" autocomplete="off">
     <div id="wifiStatus" class="status"></div>
+    <p id="wifiPath" class="sub" hidden>当前无法直连电脑，正在通过中继服务器传输，速度会比较慢。</p>
     <p class="sub">传输过程中请保持本页面在前台、屏幕亮着。</p>
     <div class="sheet-btns">
       <button id="wifiClose" class="text-btn" type="button">关闭</button>
@@ -77,6 +78,7 @@
 <audio id="audio" preload="auto" playsinline></audio>
 <script src="id3.js"></script>
 <script src="app.js"></script>
+<script src="ice.js"></script>
 <script src="wifi.js"></script>
 </body>
 </html>

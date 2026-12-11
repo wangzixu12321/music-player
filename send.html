@@ -58,11 +58,11 @@
 </main>
 
 <script src="peerjs.min.js"></script>
+<script src="ice.js"></script>
 <script>
 'use strict';
 // Computer side of Wi-Fi transfer. Protocol and constants must match wifi.js.
 const PREFIX = 'wzxmp-';
-const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
 const CHUNK = 32 * 1024;
 const AUDIO = /\.(mp3|m4a|aac|flac|wav|ogg)$/i;
 
@@ -150,7 +150,7 @@ $('fileInput').addEventListener('change', e => pick(e.target.files));
 
 function listen() {
   const code = String(Math.floor(Math.random() * 1e6)).padStart(6, '0');
-  peer = new Peer(PREFIX + code, { config: ICE });
+  peer = new Peer(PREFIX + code, { config: RTC.config });
   peer.on('open', () => { $('code').textContent = code; status('等待手机连接…'); });
   peer.on('error', e => {
     if (e.type === 'unavailable-id') { peer.destroy(); peer = null; listen(); return; }
@@ -185,7 +185,9 @@ async function send(conn) {
   const total = list.reduce((a, f) => a + f.size, 0) || 1;
   let done = 0, added = 0, dup = 0, failed = 0;
   $('prog').max = total;
-  log('手机已连接，开始传输。');
+  log(await RTC.isRelayed(conn.peerConnection)
+    ? '手机已连接（无法直连，经中继服务器传输，速度较慢），开始传输。'
+    : '手机已连接（直连），开始传输。');
 
   for (let i = 0; i < list.length; i++) {
     const f = list[i];

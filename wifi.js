@@ -9,8 +9,6 @@
 
 const WIFI = {
   PREFIX: 'wzxmp-',
-  // STUN only: no relay server, so song data never leaves the local network path between the two devices.
-  ICE: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] },
 };
 
 (() => {
@@ -42,6 +40,7 @@ const WIFI = {
     if (code.length !== 6) { status('请输入电脑上显示的 6 位连接码。'); return; }
     if (busy) return;
     busy = true;
+    $('wifiPath').hidden = true;
     $('wifiGo').disabled = true;
     status('正在连接…');
     App.requestPersist();
@@ -54,7 +53,7 @@ const WIFI = {
     let current = null, parts = [], received = 0, count = 0;
     let queue = Promise.resolve();
 
-    peer = new Peer({ config: WIFI.ICE });
+    peer = new Peer({ config: RTC.config });
     peer.on('error', e => {
       if (finished) return;
       status(e.type === 'peer-unavailable'
@@ -66,7 +65,7 @@ const WIFI = {
       const conn = peer.connect(WIFI.PREFIX + code, { reliable: true, serialization: 'raw' });
       const timer = setTimeout(() => {
         if (!conn.open && !finished) { status('连接超时。请确认手机和电脑连的是同一个 Wi‑Fi。'); cleanup(); }
-      }, 20000);
+      }, 30000);
       const reply = obj => conn.send(JSON.stringify(obj));
 
       async function handle(data) {
@@ -108,7 +107,11 @@ const WIFI = {
         }
       }
 
-      conn.on('open', () => { clearTimeout(timer); status('已连接，等待电脑发送…'); });
+      conn.on('open', async () => {
+        clearTimeout(timer);
+        status('已连接，等待电脑发送…');
+        if (await RTC.isRelayed(conn.peerConnection)) $('wifiPath').hidden = false;
+      });
       // Handle messages strictly in order, even though saving a file is asynchronous.
       conn.on('data', data => { queue = queue.then(() => handle(data)).catch(() => {}); });
       conn.on('close', () => {
