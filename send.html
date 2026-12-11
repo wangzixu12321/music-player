@@ -19,6 +19,8 @@
   .card h2 { font-size: 16px; margin: 0 0 10px; }
   .pick { display: inline-block; background: var(--accent); color: #fff; font-weight: 600;
     padding: 8px 16px; border-radius: 18px; cursor: pointer; margin-right: 8px; }
+  button.pick { border: 0; font: inherit; font-weight: 600; }
+  button.pick.alt { border: 1px solid var(--accent); }
   .pick.alt { background: none; color: var(--accent); border: 1px solid var(--accent); }
   #code { font-size: 48px; font-weight: 700; letter-spacing: 10px; font-variant-numeric: tabular-nums; }
   progress { width: 100%; height: 10px; accent-color: var(--accent); }
@@ -33,7 +35,8 @@
 
   <div class="card">
     <h2>1. 选择要传的歌曲</h2>
-    <label class="pick" for="dirInput">选择文件夹</label>
+    <button id="resyncBtn" class="pick" type="button" hidden></button>
+    <button id="dirBtn" class="pick" type="button">选择文件夹</button>
     <label class="pick alt" for="fileInput">选择文件</label>
     <input id="dirInput" type="file" webkitdirectory hidden>
     <input id="fileInput" type="file" multiple accept="audio/*,.mp3,.m4a,.aac,.flac,.wav,.ogg" hidden>
@@ -70,16 +73,79 @@ const status = t => { $('status').textContent = t; };
 const log = t => { const el = $('log'); el.textContent += t + '\n'; el.scrollTop = el.scrollHeight; };
 const fmtSize = n => n > 1e9 ? (n / 1e9).toFixed(2) + ' GB' : Math.round(n / 1e6) + ' MB';
 
-function pick(list) {
+function pick(list, folder) {
   files = [...list].filter(f => AUDIO.test(f.name) || f.type.startsWith('audio/'))
     .sort((a, b) => a.name.localeCompare(b.name, 'zh-CN', { numeric: true }));
   if (!files.length) { $('picked').textContent = '没有找到音频文件。'; return; }
-  $('picked').textContent = `已选 ${files.length} 首，共 ${fmtSize(files.reduce((a, f) => a + f.size, 0))}。`;
+  $('picked').textContent = `${folder ? `文件夹"${folder}"：` : ''}已选 ${files.length} 首，共 ${fmtSize(files.reduce((a, f) => a + f.size, 0))}。`;
   $('codeCard').hidden = false;
   $('progCard').hidden = false;
   if (!peer) listen();
 }
 $('dirInput').addEventListener('change', e => pick(e.target.files));
+
+// ---- remembered folder (Chrome / Edge only: File System Access API) ----
+// The folder handle is kept in this browser's IndexedDB so the next visit can re-read the folder
+// with one click. Songs the phone already has are skipped by the receiver, so a re-sync only
+// transfers what is new.
+const canRemember = 'showDirectoryPicker' in window;
+
+function kv(mode, fn) {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open('sender', 1);
+    open.onupgradeneeded = () => open.result.createObjectStore('kv');
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const req = fn(open.result.transaction('kv', mode).objectStore('kv'));
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    };
+  });
+}
+
+async function readDir(dir) {
+  const out = [];
+  for await (const entry of dir.values()) {
+    if (entry.kind === 'directory') out.push(...await readDir(entry));
+    else if (AUDIO.test(entry.name)) out.push(await entry.getFile());
+  }
+  return out;
+}
+
+async function useDir(dir) {
+  try {
+    if (await dir.queryPermission({ mode: 'read' }) !== 'granted' &&
+        await dir.requestPermission({ mode: 'read' }) !== 'granted') {
+      $('picked').textContent = '没有获得读取这个文件夹的权限。';
+      return;
+    }
+    $('picked').textContent = '正在读取文件夹…';
+    pick(await readDir(dir), dir.name);
+  } catch (e) {
+    $('picked').textContent = `读取文件夹失败（${e.message}）。文件夹可能已被移动或删除，请重新选择。`;
+  }
+}
+
+function showResync(dir) {
+  const btn = $('resyncBtn');
+  btn.textContent = `再次同步"${dir.name}"`;
+  btn.hidden = false;
+  btn.onclick = () => useDir(dir);
+  $('dirBtn').textContent = '换一个文件夹';
+  $('dirBtn').classList.add('alt');
+}
+
+$('dirBtn').addEventListener('click', async () => {
+  if (!canRemember) { $('dirInput').click(); return; }
+  let dir;
+  try { dir = await showDirectoryPicker({ id: 'songs', mode: 'read' }); }
+  catch (e) { return; }  // user cancelled the dialog
+  kv('readwrite', s => s.put(dir, 'dir')).catch(() => {});
+  showResync(dir);
+  useDir(dir);
+});
+
+if (canRemember) kv('readonly', s => s.get('dir')).then(dir => { if (dir) showResync(dir); }).catch(() => {});
 $('fileInput').addEventListener('change', e => pick(e.target.files));
 
 function listen() {
@@ -146,7 +212,7 @@ async function send(conn) {
   sending = false;
 }
 
-window.Sender = { pick };
+window.Sender = { pick, kv };
 </script>
 </body>
 </html>
